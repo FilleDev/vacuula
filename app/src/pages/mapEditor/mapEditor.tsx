@@ -82,8 +82,9 @@ export default function MapEditor() {
     const [tool, setTool] = useState<Tool>('brush')
     const [paint, setPaint] = useState<PaintKind>('wall')
     const [brush, setBrush] = useState(3)
-    const [pairReal, setPairReal] = useState(true)
     const [showBoundaries, setShowBoundaries] = useState(true)
+    // off: painted cells look exactly like the same kind of cell already on the map
+    const [showChanges, setShowChanges] = useState(false)
     const [base, setBase] = useState<Base | null>(null)
     const [name, setName] = useState('')
     const [sendToRobot, setSendToRobot] = useState(true)
@@ -95,8 +96,8 @@ export default function MapEditor() {
     const [savedId, setSavedId] = useState<string>()
 
     // values the canvas handlers and draw() read without re-binding
-    const live = useRef({ tool, paint, brush, pairReal, showBoundaries, base, boundaries, floorplan })
-    live.current = { tool, paint, brush, pairReal, showBoundaries, base, boundaries, floorplan }
+    const live = useRef({ tool, paint, brush, showBoundaries, showChanges, base, boundaries, floorplan })
+    live.current = { tool, paint, brush, showBoundaries, showChanges, base, boundaries, floorplan }
 
     // ─────────────────────────────
     // Loading
@@ -127,7 +128,6 @@ export default function MapEditor() {
                     width: rankPgm.width,
                     height: rankPgm.height,
                 }
-                if (!sameSize) setPairReal(false)
                 setBoundaries(b.data ?? [])
                 const fb = floorplan.base
                 setBase(Array.isArray(fb) && fb[0] !== NO_BASE && fb[1] !== NO_BASE ? [fb[0], fb[1], fb[2] ?? 0] : null)
@@ -157,7 +157,7 @@ export default function MapEditor() {
         drawMap(ctx, canvas, m.classes as unknown as number[], zoom, offset, size, loadSelectedMapShape(), null, undefined, '--map-editor-bg')
 
         // changed cells, tinted in the accent colour
-        if (m.changed.size) {
+        if (live.current.showChanges && m.changed.size) {
             const c0 = Math.floor(-offset.x / zoom) - 1, r0 = Math.floor(-offset.y / zoom) - 1
             const c1 = c0 + canvas.width / zoom + 2, r1 = r0 + canvas.height / zoom + 2
             const px = Math.max(1, zoom)
@@ -233,7 +233,7 @@ export default function MapEditor() {
         if (!frameRef.current) frameRef.current = requestAnimationFrame(() => drawRef.current())
     }, [])
 
-    useEffect(requestDraw, [loaded, showBoundaries, base, boundaries, tool])
+    useEffect(requestDraw, [loaded, showBoundaries, showChanges, base, boundaries, tool])
 
     // canvas follows its container; fit the map above the drawer once loaded
     useEffect(() => {
@@ -295,7 +295,9 @@ export default function MapEditor() {
         const stroke = strokeRef.current
         if (!stroke.has(i)) stroke.set(i, [m.rank[i], m.real ? m.real[i] : 0])
         m.rank[i] = p.rank
-        if (m.real && live.current.pairReal) m.real[i] = p.real
+        // every paint goes into the track map too, so the map the robot plans
+        // its paths on always agrees with the one it finds itself on
+        if (m.real) m.real[i] = p.real
         refreshCell(i)
     }
 
@@ -726,10 +728,12 @@ export default function MapEditor() {
 
                         {tool === 'pan' && <span className={styles.hint}>{t('mapEditor.panHint')}</span>}
 
-                        <Input type="switch" label={t('mapEditor.pairReal')} extraInfo={t('mapEditor.pairRealHint')}
-                            value={pairReal && !!mapRef.current?.real} onChange={v => mapRef.current?.real && setPairReal(v)} />
+                        {loaded && !mapRef.current?.real && <span className={styles.hint}>{t('mapEditor.noTrackMap')}</span>}
 
                         <Input type="switch" label={t('mapEditor.showBoundaries')} value={showBoundaries} onChange={setShowBoundaries} />
+
+                        <Input type="switch" label={t('mapEditor.showChanges')} value={showChanges} onChange={setShowChanges}
+                            extraInfo={t('mapEditor.showChangesHint')} />
 
                         <hr className={styles.rule} />
 
