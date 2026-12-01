@@ -427,7 +427,10 @@ export default () => {
                         <hr />
                         <div className={styles.buttonContainer}>
                             {robot.type === RobotType.NeatoGen4 && persistentMap && (
-                                <Button text={t('map.editMap')} style='secondary' onClick={() => navigate(`/map/edit/${persistentMap}`)} />
+                                // left, under the use / stop using button; "Add feature" stays right
+                                <div style={{ marginRight: 'auto' }}>
+                                    <Button text={t('map.editMap')} style='secondary' onClick={() => navigate(`/map/edit/${persistentMap}`)} />
+                                </div>
                             )}
                             <Button text={t('map.addFeature')} style='primary' onClick={() => openEdit(uuidv4())} />
                         </div>

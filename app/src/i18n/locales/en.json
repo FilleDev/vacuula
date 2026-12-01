@@ -177,6 +177,8 @@
         "loadFailed": "Could not load the map: {{error}}",
         "pan": "Move",
         "brush": "Brush",
+        "erase": "Eraser",
+        "eraseHint": "Erases noise and anything else: the cells become unknown in both maps, like the area outside your home.",
         "line": "Line",
         "rect": "Box",
         "base": "Base",

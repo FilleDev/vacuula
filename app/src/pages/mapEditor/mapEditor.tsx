@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { FaRedo, FaUndo } from 'react-icons/fa'
-import { PiChargingStation, PiHandGrabbing, PiLineSegment, PiPaintBrush, PiRectangle } from 'react-icons/pi'
+import { PiChargingStation, PiEraser, PiHandGrabbing, PiLineSegment, PiPaintBrush, PiRectangle } from 'react-icons/pi'
 import styles from './mapEditor.module.scss'
 import Drawer from '../../components/drawer/drawer'
 import Input from '../../components/input/input'
@@ -16,14 +16,14 @@ import { drawBase, drawMap, drawNoGoLines, drawZones, getShape, onDockImageReady
 import { readMapToken } from '../../components/map/constants'
 import { calcFitZoomAndOffset } from '../../components/map/utils'
 import { loadSelectedMapShape } from '../settings/mapshapes'
-import { PAINT, buildPgm, classify, isObstacle, deflate, inflate, parsePgm, toBase64, type PaintKind, type Pgm } from './pgm'
+import { CELL, PAINT, buildPgm, classify, isObstacle, deflate, inflate, parsePgm, toBase64, type PaintKind, type Pgm } from './pgm'
 
 // Map editor (Gen4): paint walls, floor and unknown into the robot's rank map
 // (and the matching track map), move the charging base, and save the result
 // as a NEW floor plan. The server copies the zones and No-Go lines over and
 // keeps the original, so going back is using the original map again.
 
-type Tool = 'pan' | 'brush' | 'line' | 'rect' | 'base'
+type Tool = 'pan' | 'brush' | 'erase' | 'line' | 'rect' | 'base'
 type Base = [number, number, number]
 
 interface EditorMap {
@@ -165,6 +165,8 @@ export default function MapEditor() {
             ctx.globalAlpha = 0.35
             ctx.fillStyle = readMapToken('--accent')
             for (const i of m.changed) {
+                // erased cells look exactly like the unknown area around them
+                if (m.classes[i] === CELL.UNKNOWN) continue
                 const c = i % m.width, r = (i / m.width) | 0
                 if (c < c0 || c > c1 || r < r0 || r > r1) continue
                 ctx.fillRect(offset.x + c * zoom, offset.y + r * zoom, px, px)
@@ -288,7 +290,8 @@ export default function MapEditor() {
 
     const setCell = (i: number) => {
         const m = mapRef.current!
-        const p = PAINT[live.current.paint]
+        // the eraser makes cells unknown in both maps, like the area outside the rooms
+        const p = live.current.tool === 'erase' ? PAINT.unknown : PAINT[live.current.paint]
         const stroke = strokeRef.current
         if (!stroke.has(i)) stroke.set(i, [m.rank[i], m.real ? m.real[i] : 0])
         m.rank[i] = p.rank
@@ -462,7 +465,7 @@ export default function MapEditor() {
             return
         }
         const cell = cellOf(e.clientX, e.clientY)
-        if (t === 'brush') {
+        if (t === 'brush' || t === 'erase') {
             strokeRef.current.clear()
             stamp(cell[0], cell[1])
             gestureRef.current = { kind: 'paint', last: cell }
@@ -620,6 +623,7 @@ export default function MapEditor() {
     const tools: { id: Tool, icon: React.ReactNode, label: string }[] = [
         { id: 'pan', icon: <PiHandGrabbing size={22} />, label: t('mapEditor.pan') },
         { id: 'brush', icon: <PiPaintBrush size={22} />, label: t('mapEditor.brush') },
+        { id: 'erase', icon: <PiEraser size={22} />, label: t('mapEditor.erase') },
         { id: 'line', icon: <PiLineSegment size={22} />, label: t('mapEditor.line') },
         { id: 'rect', icon: <PiRectangle size={22} />, label: t('mapEditor.rect') },
         { id: 'base', icon: <PiChargingStation size={22} />, label: t('mapEditor.base') },
@@ -688,7 +692,6 @@ export default function MapEditor() {
                         </div>
 
                         {painting && (
-                            <>
                                 <Input<PaintKind> type="select" label={t('mapEditor.paint')} value={paint} onChange={setPaint}
                                     extraInfo={t(`mapEditor.${paint}Hint`)}
                                     options={[
@@ -697,16 +700,18 @@ export default function MapEditor() {
                                         { value: 'free', label: t('mapEditor.free') },
                                         { value: 'unknown', label: t('mapEditor.unknown') },
                                     ]} />
-                                {tool !== 'rect' && (
-                                    <Input type="custom" label={t('mapEditor.brushSize')}>
-                                        <div className={styles.range}>
-                                            <input type="range" min={1} max={MAX_BRUSH} step={1} value={brush} data-control="brush-size"
-                                                onChange={e => setBrush(Number(e.target.value))} />
-                                            <span>{Math.round(brush * res / 10)} cm</span>
-                                        </div>
-                                    </Input>
-                                )}
-                            </>
+                        )}
+
+                        {tool === 'erase' && <span className={styles.hint}>{t('mapEditor.eraseHint')}</span>}
+
+                        {(tool === 'brush' || tool === 'erase' || tool === 'line') && (
+                            <Input type="custom" label={t('mapEditor.brushSize')}>
+                                <div className={styles.range}>
+                                    <input type="range" min={1} max={MAX_BRUSH} step={1} value={brush} data-control="brush-size"
+                                        onChange={e => setBrush(Number(e.target.value))} />
+                                    <span>{Math.round(brush * res / 10)} cm</span>
+                                </div>
+                            </Input>
                         )}
 
                         {tool === 'base' && (
