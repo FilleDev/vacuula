@@ -13,6 +13,7 @@ from vacuula_server import auth
 
 #gen4
 import vacuula_server.gen4.app as gen4
+import vacuula_server.gen4.map_edit as gen4_map_edit
 # from gen4.app import delete_demote_floorplan, get_boundaries, get_test, post_boundaries, post_update_floorplan_in_unuse, post_update_floorplan_in_use
 
 # gen3
@@ -51,8 +52,10 @@ APP_ROUTES: List[Tuple[str, str, Handler]] = [
     ("GET", r"/api/robot/(.+)/run/(.+)", get_run),
     ("GET", r"/api/robot/(.+)/runs", get_runs),
     ("GET", r"/api/robot/(.+)/maps/(.+)/boundaries", gen4.get_boundaries),
+    ("GET", r"/api/robot/(.+)/maps/(.+)/raw/(rank|real)", gen4_map_edit.get_raw_map),
     ("GET", r"/api/robot/(.+)/maps/(.+)", get_map),
     ("POST", r"/api/robot/(.+)/maps/(.+)/promote", gen4.post_promote),
+    ("POST", r"/api/robot/(.+)/maps/(.+)/edit", gen4_map_edit.post_edit),
     ("POST", r"/api/robot/(.+)/maps/(.+)/boundaries", gen4.post_boundaries),
     ("POST", r"/api/robot/(.+)/maps/(.+)/use", gen4.post_update_floorplan_in_use),
     ("POST", r"/api/robot/(.+)/maps/(.+)/unuse", gen4.post_update_floorplan_in_unuse),

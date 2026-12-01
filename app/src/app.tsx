@@ -8,6 +8,7 @@ import Home from "./pages/home/home"
 import AppLoadingIndicator from "./components/appLoadingIndicator/appLoadingIndicator"
 import Schedule from "./pages/schedule/schedule"
 import Settings from "./pages/settings/settings"
+import MapEditor from "./pages/mapEditor/mapEditor"
 import { RequireRobot } from "./components/require/requireRobot"
 import { RequireRobots } from "./components/require/requireRobots"
 
@@ -24,6 +25,7 @@ const App = () => (
                         <Route index element={<Home />} />
                         <Route path="runs" element={<Runs />} />
                         <Route path="map" element={<Map />} />
+                        <Route path="map/edit/:mapId" element={<MapEditor />} />
                         <Route path="schedule" element={<Schedule />} />
                         <Route path="settings" element={<Settings />} />
                     </Routes>

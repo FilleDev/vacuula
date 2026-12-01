@@ -15,6 +15,7 @@ import { usePersistentMaps } from '../../loaders/resources'
 import type { Floorplan } from '../../types/neato/gen4'
 import { v4 as uuidv4 } from 'uuid';
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 import i18n from '../../i18n'
 import { useGetPromotedFloorplan } from '../../utils/floormaps'
 import type { NoGoLine, Point, UseState, Zone } from '../../components/map/types'
@@ -29,6 +30,7 @@ import { getGen3CleaningMode, getGen3NavigationMode, getGen4CleaningMode, getGen
 
 export default () => {
     const { t } = useTranslation()
+    const navigate = useNavigate()
     const [boundaries, setBoundaries] = useState<(NoGoLine | Zone)[]>([])
     const [drawerOpen, setDrawerOpen] = useState(true)
 
@@ -424,6 +426,9 @@ export default () => {
                         </div>
                         <hr />
                         <div className={styles.buttonContainer}>
+                            {robot.type === RobotType.NeatoGen4 && persistentMap && (
+                                <Button text={t('map.editMap')} style='secondary' onClick={() => navigate(`/map/edit/${persistentMap}`)} />
+                            )}
                             <Button text={t('map.addFeature')} style='primary' onClick={() => openEdit(uuidv4())} />
                         </div>
 

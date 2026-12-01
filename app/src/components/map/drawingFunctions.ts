@@ -11,7 +11,7 @@ export type CellShape = 'heart' | 'circle' | 'square'
 
 const SHAPE_CACHE = new Map<string, Path2D>()
 
-function getShape(type: CellShape, size: number): Path2D {
+export function getShape(type: CellShape, size: number): Path2D {
     const key = `${type}:${size}`
 
     const cached = SHAPE_CACHE.get(key)

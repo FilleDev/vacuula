@@ -111,6 +111,16 @@ export class Http {
     return instance.post(`/robot/${serial}/maps/${mapId}/promote`)
   }
 
+  /** The floor plan's map file as the robot sent it (zlib-compressed PGM) */
+  static getRawMap(serial: string, mapId: string, which: 'rank' | 'real') {
+    return instance.get<ArrayBuffer>(`/robot/${serial}/maps/${mapId}/raw/${which}`, { responseType: 'arraybuffer' })
+  }
+
+  /** Saves an edited copy as a new floor plan (zones and No-Go lines copied); the original is kept */
+  static postMapEdit(serial: string, mapId: string, data: { rank_binary?: string, real_binary?: string, base?: [number, number, number], name?: string }) {
+    return instance.post<{ id: string, from: string, boundaries_copied: number, base: [number, number, number] }>(`/robot/${serial}/maps/${mapId}/edit`, data)
+  }
+
   static getCleanings(serial: string) {
     return instance.get(`/robot/${serial}/runs`)
   }
