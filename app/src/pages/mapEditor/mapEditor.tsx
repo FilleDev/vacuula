@@ -193,8 +193,8 @@ export default function MapEditor() {
 
         if (live.current.showBoundaries) {
             const b = live.current.boundaries
-            drawZones(ctx, b.filter(x => x.type === 'polygon') as Zone[], zoom, offset, size)
-            drawNoGoLines(ctx, b.filter(x => x.type === 'polyline') as NoGoLine[], zoom, offset, size)
+            drawZones(ctx, b.filter(x => x.type === 'polygon') as Zone[], zoom, offset, size, true)
+            drawNoGoLines(ctx, b.filter(x => x.type === 'polyline') as NoGoLine[], zoom, offset, size, true)
         }
 
         const bs = live.current.base

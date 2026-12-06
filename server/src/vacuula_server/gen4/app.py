@@ -140,6 +140,8 @@ BG_PIXEL = 0x00  # outside zone
 # planner treats narrow tracks as informational, not as a hard obstacle, so
 # the robot drove right over them. 9 px @ 40 mm/px = 36 cm -- just wider
 # than the robot, forcing the planner to route around.
+# The web app draws the line this wide too (NOGO.LINE_WIDTH_CELLS in
+# app/src/components/map/constants.ts): change both together.
 LINE_WIDTH_PX = 9
 
 def _build_pgm_bytes(img: Image.Image, floorplan: FloorPlan) -> bytes:

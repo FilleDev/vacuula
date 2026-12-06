@@ -67,3 +67,18 @@ export const DRAWING = {
     ZONE_FILL_ALPHA: 0.22, // zone interior: outline colour at this alpha so the floor stays visible
     MIN_PINCH_DISTANCE: 10,
 } as const
+
+// How a Gen4 robot sees a No-Go line, so the map can show it at its true size.
+// Map cells are the robot's own cells (the server does not downsample).
+export const NOGO = {
+    // The server paints every line this many cells wide into the No-Go map it
+    // sends the robot: LINE_WIDTH_PX in server/src/vacuula_server/gen4/app.py.
+    // Keep the two the same.
+    LINE_WIDTH_CELLS: 9,
+    // The robot's path planner then keeps away from No-Go cells: it adds a
+    // steep extra cost out to 8 cells (32 cm) around each one (class 26 of
+    // its cost table, the strongest it has; the robot's code, not a setting).
+    KEEP_AWAY_CELLS: 8,
+    BAND_ALPHA: 0.45,      // the painted band, in the line's colour
+    KEEP_AWAY_ALPHA: 0.13, // the keep-away margin around it, same colour, fainter
+} as const

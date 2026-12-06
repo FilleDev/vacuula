@@ -1,4 +1,4 @@
-import { COLORS, DRAWING, readMapToken } from './constants'
+import { COLORS, DRAWING, NOGO, readMapToken } from './constants'
 import type { Zone, NoGoLine, Point } from './types'
 import { normalizeHex, withAlpha } from './color'
 import dockUrl from '../../assets/dock.svg'
@@ -221,6 +221,7 @@ function drawZone(
     zoom: number,
     offset: { x: number; y: number },
     mapSize: { height: number, width: number },
+    robotView = false,
 ) {
     if (zone.vertices.length < 3) return
 
@@ -246,23 +247,35 @@ function drawZone(
     }
 
     ctx.closePath()
+    if (robotView && zone.function !== 'cleaning') {
+        // The robot keeps away from No-Go cells: a faint band around the edge
+        // (half of it falls inside the zone, under the fill).
+        ctx.save()
+        ctx.strokeStyle = withAlpha(zone.color, NOGO.KEEP_AWAY_ALPHA, COLORS.POLYGON_FILL)
+        ctx.lineWidth = 2 * NOGO.KEEP_AWAY_CELLS * zoom
+        ctx.lineJoin = 'round'
+        ctx.stroke()
+        ctx.restore()
+    }
     ctx.fill()
     ctx.stroke()
 }
 
+/** robotView (Gen4): also draws the margin the robot keeps from No-Go zones. */
 export function drawZones(
     ctx: CanvasRenderingContext2D,
     zones: Zone[],
     zoom: number,
     offset: { x: number; y: number },
     mapSize: { height: number, width: number },
+    robotView = false,
 ) {
     // ctx.fillStyle = COLORS.POLYGON_FILL
     // ctx.strokeStyle = COLORS.LINE_COLOR
     ctx.lineWidth = Math.max(DRAWING.MIN_LINE_WIDTH, zoom * DRAWING.POLYGON_LINE_WIDTH_SCALE)
 
     for (const p of zones) {
-        drawZone(ctx, p, zoom, offset, mapSize)
+        drawZone(ctx, p, zoom, offset, mapSize, robotView)
     }
 }
 
@@ -274,6 +287,7 @@ function drawNoGoLine(
     zoom: number,
     offset: { x: number; y: number },
     mapSize: { height: number, width: number },
+    robotView = false,
 ) {
     if (nogoLine.vertices.length < 2) return
 
@@ -282,31 +296,83 @@ function drawNoGoLine(
     const sx = mapSize.width * zoom
     const sy = mapSize.height * zoom
 
-    ctx.beginPath()
-
-    const first = nogoLine.vertices[0]
-    ctx.moveTo(offset.x + first[0] * sx, offset.y + first[1] * sy)
-
-    for (let i = 1; i < nogoLine.vertices.length; i++) {
-        const p = nogoLine.vertices[i]
-        ctx.lineTo(offset.x + p[0] * sx, offset.y + p[1] * sy)
+    // d: a shift in screen px. The server paints with a vertex at pixel
+    // centre (PIL), the map draws a vertex at a cell's corner, so the band
+    // that matches the robot's cells is half a cell right and down.
+    const trace = (d: number) => {
+        ctx.beginPath()
+        const first = nogoLine.vertices[0]
+        ctx.moveTo(offset.x + d + first[0] * sx, offset.y + d + first[1] * sy)
+        for (let i = 1; i < nogoLine.vertices.length; i++) {
+            const p = nogoLine.vertices[i]
+            ctx.lineTo(offset.x + d + p[0] * sx, offset.y + d + p[1] * sy)
+        }
     }
 
+    if (robotView) {
+        // As the robot gets it: the band the server paints (round joints,
+        // square-cut ends, as PIL's line(joint="curve") draws it) and, for a
+        // No-Go line, the margin the planner keeps around every No-Go cell
+        // (round all round). The thin line on top is the one that was drawn.
+        const fn = (nogoLine as Partial<Zone>).function
+        trace(zoom / 2)
+        ctx.save()
+        ctx.lineJoin = 'round'
+        if (fn !== 'cleaning') {
+            // The margin is the band grown by KEEP_AWAY_CELLS all round: the
+            // outline of the band (one rectangle per segment, a circle at each
+            // joint) stroked twice that wide, in one stroke so overlaps do not
+            // darken. The ends stay square with rounded corners, as the
+            // robot's own spread around the end cells is.
+            const hw = NOGO.LINE_WIDTH_CELLS * zoom / 2, d = zoom / 2
+            const pts = nogoLine.vertices.map(v => [offset.x + d + v[0] * sx, offset.y + d + v[1] * sy])
+            ctx.beginPath()
+            for (let i = 1; i < pts.length; i++) {
+                const [ax, ay] = pts[i - 1], [bx, by] = pts[i]
+                const len = Math.hypot(bx - ax, by - ay)
+                if (len === 0) continue
+                const nx = -(by - ay) / len * hw, ny = (bx - ax) / len * hw
+                ctx.moveTo(ax + nx, ay + ny)
+                ctx.lineTo(bx + nx, by + ny)
+                ctx.lineTo(bx - nx, by - ny)
+                ctx.lineTo(ax - nx, ay - ny)
+                ctx.closePath()
+            }
+            for (let i = 1; i < pts.length - 1; i++) {
+                ctx.moveTo(pts[i][0] + hw, pts[i][1])
+                ctx.arc(pts[i][0], pts[i][1], hw, 0, Math.PI * 2)
+            }
+            ctx.strokeStyle = withAlpha(nogoLine.color, NOGO.KEEP_AWAY_ALPHA, COLORS.POLYGON_FILL)
+            ctx.lineWidth = 2 * NOGO.KEEP_AWAY_CELLS * zoom
+            ctx.stroke()
+            trace(d)
+        }
+        ctx.strokeStyle = withAlpha(nogoLine.color, NOGO.BAND_ALPHA, COLORS.POLYGON_FILL)
+        ctx.lineWidth = NOGO.LINE_WIDTH_CELLS * zoom
+        ctx.lineCap = 'butt'
+        ctx.stroke()
+        ctx.restore()
+    }
+
+    trace(0)
     ctx.stroke()
 }
 
+/** robotView (Gen4): draws each line as wide as the robot gets it, with the
+ *  margin the robot keeps from it, under the thin line itself. */
 export function drawNoGoLines(
     ctx: CanvasRenderingContext2D,
     nogoLines: NoGoLine[],
     zoom: number,
     offset: { x: number; y: number },
     mapSize: { height: number, width: number },
+    robotView = false,
 ) {
     // ctx.strokeStyle = COLORS.LINE_COLOR
     ctx.lineWidth = Math.max(DRAWING.MIN_LINE_WIDTH, zoom * DRAWING.POLYLINE_LINE_WIDTH_SCALE)
 
     for (const p of nogoLines) {
-        drawNoGoLine(ctx, p, zoom, offset, mapSize)
+        drawNoGoLine(ctx, p, zoom, offset, mapSize, robotView)
     }
 }
 

@@ -84,8 +84,10 @@ export default () => {
             ? boundaries.filter(b => b.id !== activeBoundaryId)
             : boundaries
 
-        drawZones(ctx, showBoundaries.filter(b => b.type === 'polygon'), currentZoom, currentOffset, mapSize)
-        drawNoGoLines(ctx, showBoundaries.filter(b => b.type === 'polyline'), currentZoom, currentOffset, mapSize)
+        // Gen4: boundaries at the size the robot gets them (see NOGO in constants.ts).
+        const robotView = robot.type === RobotType.NeatoGen4
+        drawZones(ctx, showBoundaries.filter(b => b.type === 'polygon'), currentZoom, currentOffset, mapSize, robotView)
+        drawNoGoLines(ctx, showBoundaries.filter(b => b.type === 'polyline'), currentZoom, currentOffset, mapSize, robotView)
 
         // TODO: rework this base drawing, very hacky for quick release...
         const map = persistentMaps?.find(p => p.id === persistentMap)
@@ -112,7 +114,7 @@ export default () => {
                 drawInProgressPolyline(ctx, currentLinePoints, currentZoom, currentOffset, mapSize)
             }
         }
-    }, [boundaries, activeBoundaryId, mode, currentLinePoints, closedAsPolygon, editForm.color, persistentMaps, persistentMap, dockReady])
+    }, [boundaries, activeBoundaryId, mode, currentLinePoints, closedAsPolygon, editForm.color, persistentMaps, persistentMap, dockReady, robot.type])
 
     // Fetch boundaries when persistentMap changes
     useEffect(() => {
