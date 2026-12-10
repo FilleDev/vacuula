@@ -75,7 +75,7 @@ export const NOGO = {
     // The server paints every line this many cells wide into the No-Go map it
     // sends the robot: LINE_WIDTH_PX in server/src/vacuula_server/gen4/app.py.
     // Keep the two the same.
-    LINE_WIDTH_CELLS: 9,
+    LINE_WIDTH_CELLS: 5,
     // The robot's path planner then keeps away from No-Go cells: it adds a
     // steep extra cost out to 8 cells (32 cm) around each one (class 26 of
     // its cost table, the strongest it has; the robot's code, not a setting).

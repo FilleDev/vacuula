@@ -140,9 +140,13 @@ BG_PIXEL = 0x00  # outside zone
 # planner treats narrow tracks as informational, not as a hard obstacle, so
 # the robot drove right over them. 9 px @ 40 mm/px = 36 cm -- just wider
 # than the robot, forcing the planner to route around.
+# 2026-12-11: lowered from 9 to 5 (20 cm) to let the robot through tight
+# gaps between No-Go lines; the planner still keeps ~32 cm away from every
+# No-Go cell. Check on the robot that it still stays off the lines; if it
+# does, go back up (7 or 9).
 # The web app draws the line this wide too (NOGO.LINE_WIDTH_CELLS in
 # app/src/components/map/constants.ts): change both together.
-LINE_WIDTH_PX = 9
+LINE_WIDTH_PX = 5
 
 def _build_pgm_bytes(img: Image.Image, floorplan: FloorPlan) -> bytes:
     """Encode a PIL "L" image as PGM P5 with the Neato metadata comment header."""
