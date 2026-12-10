@@ -1,4 +1,4 @@
-import { COLORS, DRAWING, NOGO, readMapToken } from './constants'
+import { COLORS, DRAWING, NOGO } from './constants'
 import type { Zone, NoGoLine, Point } from './types'
 import { normalizeHex, withAlpha } from './color'
 import dockUrl from '../../assets/dock.svg'
@@ -48,21 +48,6 @@ export function getShape(type: CellShape, size: number): Path2D {
     return path
 }
 
-/* ---------------- VIEWPORT ---------------- */
-
-function getVisibleBounds(
-    canvas: HTMLCanvasElement,
-    zoom: number,
-    offset: { x: number; y: number }
-) {
-    return {
-        minX: Math.floor((-offset.x) / zoom),
-        minY: Math.floor((-offset.y) / zoom),
-        maxX: Math.ceil((canvas.width - offset.x) / zoom),
-        maxY: Math.ceil((canvas.height - offset.y) / zoom)
-    }
-}
-
 /* ---------------- MAIN MAP ---------------- */
 const GOLDEN_RATIO_CONJUGATE = 0.6180339887498949
 
@@ -94,88 +79,6 @@ export function computeIgnoredRunValues(runCells: number[] | null, ignoreCount: 
     return new Set(distinct.slice(0, ignoreCount))
 }
 
-
-interface RunOverlayOptions {
-    getRunColor?: (value: number) => string
-    ignoreRunValues?: Set<number>
-    opacity?: number
-}
-
-export function drawMap(
-    ctx: CanvasRenderingContext2D,
-    canvas: HTMLCanvasElement,
-    cells: number[],
-    zoom: number,
-    offset: { x: number; y: number },
-    mapSize: { height: number, width: number },
-    shape: CellShape = 'circle',
-    runCells?: number[] | null,
-    runOptions?: RunOverlayOptions,
-    backgroundToken?: string
-) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-
-    // The map is drawn like an image: always on its own background so the
-    // wall/floor colours keep the same contrast in every app theme.
-    ctx.fillStyle = backgroundToken ? readMapToken(backgroundToken) : COLORS.BACKGROUND
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-    const bounds = getVisibleBounds(canvas, zoom, offset)
-
-    const startX = Math.max(0, bounds.minX)
-    const startY = Math.max(0, bounds.minY)
-    const endX = Math.min(mapSize.width, bounds.maxX)
-    const endY = Math.min(mapSize.height, bounds.maxY)
-
-    // Only trust the overlay if it's genuinely the same grid as the floor map.
-    const hasRun = !!runCells && runCells.length === cells.length
-    const getRunColor = runOptions?.getRunColor ?? colorForPathValue
-    const ignoreRunValues = runOptions?.ignoreRunValues
-    const runOpacity = runOptions?.opacity ?? (parseFloat(COLORS.RUN_OPACITY) || DRAWING.RUN_OVERLAY_OPACITY)
-
-    const scale = zoom
-    const ox = offset.x
-    const oy = offset.y
-    const size = Math.max(1, scale * 0.5)
-    const floorSize = Math.max(1, scale * 0.45)
-    const wallSize = Math.max(1.5, scale * 0.75)
-
-    for (let y = startY; y < endY; y++) {
-        const row = y * mapSize.width
-
-        for (let x = startX; x < endX; x++) {
-            const idx = row + x
-            const floorValue = cells[idx]
-            const cx = ox + x * scale + scale / 2
-            const cy = oy + y * scale + scale / 2
-
-            // 1. Floor map is ALWAYS drawn (unless truly unexplored) — this
-            //    is the base layer regardless of whether a run is loaded.
-            if (floorValue !== 0) {
-                const isWall = floorValue !== 1
-                ctx.fillStyle = isWall ? COLORS.WALL : COLORS.EMPTY
-                ctx.save()
-                ctx.translate(cx, cy)
-                ctx.fill(getShape(shape, isWall ? wallSize : floorSize))
-                ctx.restore()
-            }
-
-            // 2. Run/path overlay — blended on top at reduced opacity, never
-            //    replacing the floor color outright.
-            if (hasRun) {
-                const runValue = runCells![idx]
-                if (runValue !== 0 && !ignoreRunValues?.has(runValue)) {
-                    ctx.save()
-                    ctx.globalAlpha = runOpacity
-                    ctx.fillStyle = getRunColor(runValue)
-                    ctx.translate(cx, cy)
-                    ctx.fill(getShape(shape, size))
-                    ctx.restore()
-                }
-            }
-        }
-    }
-}
 
 // /* ---------------- GRID ---------------- */
 

@@ -1,8 +1,9 @@
-import { useRef, useState, useCallback, useEffect } from 'react'
+import { useRef, useState, useCallback, useEffect, useLayoutEffect } from 'react'
 import { DRAWING } from './constants'
 import { useCanvasViewport } from './useCanvasViewport'
 import { decodeRLE, calcFitZoomAndOffset } from './utils'
-import { drawMap, computeIgnoredRunValues, colorForPathValue, type CellShape } from './drawingFunctions'
+import { computeIgnoredRunValues, colorForPathValue, type CellShape } from './drawingFunctions'
+import { MapLayer } from './mapLayer'
 import type { Offset } from './types'
 import { useCleaning, usePersistentMap } from '../../loaders/resources'
 import { useRobot } from '../../context/useRobot'
@@ -60,21 +61,29 @@ export function useMap({
         centerView, setZoom, setOffset
     } = useCanvasViewport({ initialZoom: 4, initialOffset: { x: 0, y: 0 } })
 
-    const draw = useCallback((currentZoom: number = zoom, currentOffset: Offset = offset) => {
+    // the latest view, for the map layer's redraw once a sharp picture is ready after a zoom
+    const viewRef = useRef({ zoom, offset })
+    const drawRef = useRef<(z?: number, o?: Offset) => void>(() => {})
+    const redraw = useCallback(() => drawRef.current(viewRef.current.zoom, viewRef.current.offset), [])
+    const layerRef = useRef<MapLayer | null>(null)
+    useEffect(() => () => layerRef.current?.dispose(), [])
+    useLayoutEffect(() => { viewRef.current = { zoom, offset } })
+
+    const draw = useCallback((currentZoom: number = viewRef.current.zoom, currentOffset: Offset = viewRef.current.offset) => {
         const canvas = canvasRef.current
         if (!canvas || !cellsRef.current || !mapSize) return
         const ctx = canvas.getContext('2d')
         if (!ctx) return
 
-        drawMap(
-            ctx, canvas, cellsRef.current, currentZoom, currentOffset, mapSize,
-            shape, runCellsRef.current,
-            { getRunColor: colorForPathValue, ignoreRunValues: runIgnoreSetRef.current },
-            backgroundToken
-        )
+        const layer = (layerRef.current ??= new MapLayer(redraw))
+        layer.setCells(cellsRef.current, mapSize.width, mapSize.height, runCellsRef.current)
+        layer.draw(ctx, canvas, currentZoom, currentOffset, {
+            shape, getRunColor: colorForPathValue, ignoreRunValues: runIgnoreSetRef.current, backgroundToken,
+        })
 
         extraDrawRef.current?.(ctx, canvas, currentZoom, currentOffset, mapSize)
-    }, [mapSize, shape, backgroundToken])
+    }, [mapSize, shape, backgroundToken, redraw])
+    useLayoutEffect(() => { drawRef.current = draw })
 
     const onMouseDown = useCallback((e: React.MouseEvent) => {
         userInteractedRef.current = true

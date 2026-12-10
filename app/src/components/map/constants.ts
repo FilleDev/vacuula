@@ -4,6 +4,7 @@
 const MAP_TOKENS = {
     BACKGROUND: '--map-bg',
     EMPTY: '--map-empty',
+    UNKNOWN: '--map-unknown',
     WALL: '--map-wall',
     GRID: '--map-grid',
     POLYGON_FILL: '--map-polygon-fill',

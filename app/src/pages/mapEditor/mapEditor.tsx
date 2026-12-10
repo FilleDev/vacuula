@@ -12,11 +12,12 @@ import { useRobot } from '../../context/useRobot'
 import { usePersistentMaps } from '../../loaders/resources'
 import type { Floorplan } from '../../types/neato/gen4'
 import type { NoGoLine, Offset, Zone } from '../../components/map/types'
-import { drawBase, drawMap, drawNoGoLines, drawZones, getShape, onDockImageReady } from '../../components/map/drawingFunctions'
+import { drawBase, drawNoGoLines, drawZones, getShape, onDockImageReady } from '../../components/map/drawingFunctions'
+import { MapLayer } from '../../components/map/mapLayer'
 import { readMapToken } from '../../components/map/constants'
 import { calcFitZoomAndOffset } from '../../components/map/utils'
 import { loadSelectedMapShape } from '../settings/mapshapes'
-import { CELL, PAINT, buildPgm, classify, isObstacle, deflate, inflate, parsePgm, toBase64, type PaintKind, type Pgm } from './pgm'
+import { PAINT, buildPgm, classify, isObstacle, deflate, inflate, parsePgm, toBase64, type PaintKind, type Pgm } from './pgm'
 
 // Map editor (Gen4): paint walls, floor and unknown into the robot's rank map
 // (and the matching track map), move the charging base, and save the result
@@ -75,6 +76,10 @@ export default function MapEditor() {
     const undoRef = useRef<Step[]>([])
     const redoRef = useRef<Step[]>([])
     const frameRef = useRef(0)
+    // the map's dots, drawn once and copied while panning (see mapLayer.ts)
+    const layerRef = useRef<MapLayer | null>(null)
+    if (!layerRef.current) layerRef.current = new MapLayer(() => requestDraw())
+    useEffect(() => () => layerRef.current?.dispose(), [])
 
     const [loadError, setLoadError] = useState<string>()
     const [loaded, setLoaded] = useState(false)
@@ -154,7 +159,9 @@ export default function MapEditor() {
         const zoom = zoomRef.current, offset = offsetRef.current
         const size = { width: m.width, height: m.height }
 
-        drawMap(ctx, canvas, m.classes as unknown as number[], zoom, offset, size, loadSelectedMapShape(), null, undefined, '--map-editor-bg')
+        const layer = layerRef.current!
+        layer.setCells(m.classes, m.width, m.height)
+        layer.draw(ctx, canvas, zoom, offset, { shape: loadSelectedMapShape(), backgroundToken: '--map-editor-bg', shownUnknown: m.changed })
 
         // changed cells, tinted in the accent colour
         if (live.current.showChanges && m.changed.size) {
@@ -165,8 +172,6 @@ export default function MapEditor() {
             ctx.globalAlpha = 0.35
             ctx.fillStyle = readMapToken('--accent')
             for (const i of m.changed) {
-                // erased cells look exactly like the unknown area around them
-                if (m.classes[i] === CELL.UNKNOWN) continue
                 const c = i % m.width, r = (i / m.width) | 0
                 if (c < c0 || c > c1 || r < r0 || r > r1) continue
                 ctx.fillRect(offset.x + c * zoom, offset.y + r * zoom, px, px)
@@ -304,6 +309,7 @@ export default function MapEditor() {
     const refreshCell = (i: number) => {
         const m = mapRef.current!
         m.classes[i] = classify(m.rank[i])
+        layerRef.current?.markDirty(i)
         if (isObstacle(m.rank[i])) m.obstacles.add(i)
         else m.obstacles.delete(i)
         const differs = m.rank[i] !== m.rankPgm.cells[i] || (!!m.real && m.real[i] !== m.realPgm!.cells[i])
