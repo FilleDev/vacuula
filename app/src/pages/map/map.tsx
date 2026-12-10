@@ -100,8 +100,11 @@ export default () => {
             const resolution = map.resolution
             const [imgW, imgH] = map.imgsize
             const normX = ((baseData[0] - originX) / resolution) / imgW
-            const normY = ((baseData[1] - originY) / resolution) / imgH
-            drawBase(ctx, { x: normX, y: normY, dir: baseData[2] ?? 0 }, currentZoom, currentOffset, mapSize, resolution)
+            // the map's rows run from the highest y down (row 0 is the top of the
+            // picture), and the heading is counter-clockwise with y up: flip both
+            // for the screen, as the map editor does
+            const normY = 1 - ((baseData[1] - originY) / resolution) / imgH
+            drawBase(ctx, { x: normX, y: normY, dir: -(baseData[2] ?? 0) }, currentZoom, currentOffset, mapSize, resolution)
         } else if (Array.isArray(baseData) && robot.type === RobotType.NeatoGen3) {
             drawBase(ctx, { x: baseData[0], y: baseData[1], dir: baseData[2] ?? 0 }, currentZoom, currentOffset, mapSize, 0)
         }
