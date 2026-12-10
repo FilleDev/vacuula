@@ -3,7 +3,7 @@ FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend
 
 WORKDIR /app
 
-RUN corepack enable
+RUN npm install -g corepack && corepack enable
 
 COPY app/package.json app/pnpm-lock.yaml ./
 RUN pnpm approve-builds @parcel/watcher
