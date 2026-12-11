@@ -196,11 +196,6 @@ body {
   --map-bg: #13161a;          /* Runs tab: map panel */
   --map-editor-bg: #0f1113;   /* Map tab: same as the page background */
   --map-empty: #2f353b;
-  /* unknown cells inside the mapped area (an erased wall, a spot the robot
-     was unsure of, a cell painted Unknown): small dots between the
-     background and the floor, so painting Unknown over floor reads as
-     taking the floor away, not as drawing something new */
-  --map-unknown: #1f2428;
   --map-wall: #3ddc97;
   --map-grid: rgba(255, 255, 255, 0.2);
   --map-polygon-fill: rgba(255, 90, 31, 0.2);
@@ -221,7 +216,6 @@ body {
   --map-bg: #2a2f35;
   --map-editor-bg: #25292e;
   --map-empty: #3c434b;
-  --map-unknown: #30353b;
   --map-wall: #4fd19d;
   --map-grid: rgba(255, 255, 255, 0.18);
   --map-line: #4fd19d;
@@ -236,7 +230,6 @@ body {
 :root[data-theme="light"] {
   --map-bg: #c9cfcc;
   --map-editor-bg: #c9cfcc;
-  --map-unknown: #6d7571;
   --map-wall: #0b7a4b;
   --map-grid: rgba(0, 0, 0, 0.15);
   --map-line: #0b7a4b;

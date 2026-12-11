@@ -14,12 +14,8 @@
 // The map editor marks the cells it changes (markDirty) and only that patch
 // of the picture is redrawn.
 //
-// Unknown cells: the robot's map is "unknown" everywhere it has not been, so
-// unknown cells are drawn only where they are inside the mapped area: between
-// mapped cells both along their row and along their column, or next to a
-// floor cell. That is where an erased wall or an erased patch of floor ends
-// up, and where the robot was unsure; the empty space around the home stays
-// empty. The editor also shows every cell it made unknown (shownUnknown).
+// Unknown cells are not drawn: they are blank, like the space outside the
+// home, wherever they are (erased or painted Unknown in the editor too).
 import { COLORS, readMapToken } from './constants'
 import { getShape, type CellShape } from './drawingFunctions'
 
@@ -30,8 +26,6 @@ export interface MapLayerOptions {
     ignoreRunValues?: Set<number>
     runOpacity?: number
     backgroundToken?: string
-    /** Cells to show as unknown wherever they are, when they are unknown (the editor's changed cells). */
-    shownUnknown?: Set<number>
 }
 
 const CELL_UNKNOWN = 0, CELL_FREE = 1
@@ -42,7 +36,6 @@ const SHARPEN_AFTER_MS = 120           // idle time after a zoom before the shar
 interface Extent {
     // the box of all mapped cells (and run cells), inclusive; x0 > x1 when empty
     x0: number, y0: number, x1: number, y1: number
-    rowMin: Int32Array, rowMax: Int32Array, colMin: Int32Array, colMax: Int32Array
 }
 
 interface Picture {
@@ -90,15 +83,11 @@ export class MapLayer {
         const ext = this.ext
         if (!ext || !this.cells) return
         const x = i % this.width, y = (i / this.width) | 0
-        if (this.cells[i] !== CELL_UNKNOWN) {
-            // a mapped cell outside the measured area changes which unknown
-            // cells count as inside, along its row and column: measure again
-            if (x < ext.rowMin[y] || x > ext.rowMax[y] || y < ext.colMin[x] || y > ext.colMax[x]) {
-                this.invalidate()
-                return
-            }
+        // a mapped cell outside the picture: measure the map again
+        if (this.cells[i] !== CELL_UNKNOWN && (x < ext.x0 || x > ext.x1 || y < ext.y0 || y > ext.y1)) {
+            this.invalidate()
+            return
         }
-        // (an erased cell keeps the area as it was, so it shows as unknown)
         this.dirty.push(i)
     }
 
@@ -163,7 +152,7 @@ export class MapLayer {
     // ── internals ──────────────────────────────────────────────
 
     private makeStyleKey(opts: MapLayerOptions) {
-        return [opts.shape ?? 'circle', COLORS.WALL, COLORS.EMPTY, COLORS.UNKNOWN, COLORS.RUN_SAT, COLORS.RUN_LIGHT,
+        return [opts.shape ?? 'circle', COLORS.WALL, COLORS.EMPTY, COLORS.RUN_SAT, COLORS.RUN_LIGHT,
             opts.runOpacity ?? COLORS.RUN_OPACITY, opts.ignoreRunValues ? [...opts.ignoreRunValues].join(',') : ''].join('|')
     }
 
@@ -177,8 +166,6 @@ export class MapLayer {
         if (this.ext) return this.ext
         const { width: w, height: h } = this
         const cells = this.cells!, run = this.runCells
-        const rowMin = new Int32Array(h).fill(w), rowMax = new Int32Array(h).fill(-1)
-        const colMin = new Int32Array(w).fill(h), colMax = new Int32Array(w).fill(-1)
         let x0 = w, y0 = h, x1 = -1, y1 = -1
         for (let y = 0; y < h; y++) {
             const row = y * w
@@ -189,36 +176,15 @@ export class MapLayer {
                 if (x > x1) x1 = x
                 if (y < y0) y0 = y
                 if (y > y1) y1 = y
-                if (!mapped) continue
-                if (x < rowMin[y]) rowMin[y] = x
-                if (x > rowMax[y]) rowMax[y] = x
-                if (y < colMin[x]) colMin[x] = y
-                if (y > colMax[x]) colMax[x] = y
             }
         }
-        this.ext = { x0, y0, x1, y1, rowMin, rowMax, colMin, colMax }
+        this.ext = { x0, y0, x1, y1 }
         return this.ext
-    }
-
-    /** An unknown cell inside the mapped area (see the header). */
-    private showUnknown(x: number, y: number) {
-        const e = this.ext!
-        if (x > e.rowMin[y] && x < e.rowMax[y] && y > e.colMin[x] && y < e.colMax[x]) return true
-        const cells = this.cells!, w = this.width, h = this.height
-        for (let dy = -1; dy <= 1; dy++) {
-            const yy = y + dy
-            if (yy < 0 || yy >= h) continue
-            for (let dx = -1; dx <= 1; dx++) {
-                const xx = x + dx
-                if (xx >= 0 && xx < w && cells[yy * w + xx] === CELL_FREE) return true
-            }
-        }
-        return false
     }
 
     private makePicture(zoom: number, opts: MapLayerOptions): Picture {
         const e = this.extent()
-        // one cell of margin: unknown cells next to the outermost floor
+        // one cell of margin around the mapped cells
         const x0 = Math.max(0, e.x0 - 1), y0 = Math.max(0, e.y0 - 1)
         const x1 = Math.min(this.width - 1, e.x1 + 1), y1 = Math.min(this.height - 1, e.y1 + 1)
         const canvas = document.createElement('canvas')
@@ -241,7 +207,7 @@ export class MapLayer {
             if (y < by0) by0 = y
             if (y > by1) by1 = y
         }
-        // the unknown cells around a change can change too (next to floor)
+        // one cell of margin around the change
         bx0 = Math.max(pic.x0, bx0 - 1); by0 = Math.max(pic.y0, by0 - 1)
         bx1 = Math.min(pic.x1, bx1 + 1); by1 = Math.min(pic.y1, by1 + 1)
         if (bx0 > bx1 || by0 > by1) return
@@ -266,21 +232,14 @@ export class MapLayer {
         const shape = opts.shape ?? 'circle'
         const floor = getShape(shape, Math.max(1, zoom * 0.45))
         const wall = getShape(shape, Math.max(1.5, zoom * 0.75))
-        const unknown = getShape(shape, Math.max(1.5, zoom * 0.35)) // 1.5 px: still visible zoomed far out
         const runShape = getShape(shape, Math.max(1, zoom * 0.5))
         const half = zoom / 2
         const at = (x: number, y: number) => ctx.setTransform(1, 0, 0, 1, ox + x * zoom + half, oy + y * zoom + half)
 
-        // one colour at a time: floor, unknown, walls
+        // one colour at a time: floor, then walls (unknown cells stay blank)
         ctx.fillStyle = COLORS.EMPTY
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
             if (cells[y * w + x] === CELL_FREE) { at(x, y); ctx.fill(floor) }
-        }
-        ctx.fillStyle = COLORS.UNKNOWN || COLORS.EMPTY
-        const shown = opts.shownUnknown
-        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-            const i = y * w + x
-            if (cells[i] === CELL_UNKNOWN && (shown?.has(i) || this.showUnknown(x, y))) { at(x, y); ctx.fill(unknown) }
         }
         ctx.fillStyle = COLORS.WALL
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {

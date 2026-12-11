@@ -161,7 +161,7 @@ export default function MapEditor() {
 
         const layer = layerRef.current!
         layer.setCells(m.classes, m.width, m.height)
-        layer.draw(ctx, canvas, zoom, offset, { shape: loadSelectedMapShape(), backgroundToken: '--map-editor-bg', shownUnknown: m.changed })
+        layer.draw(ctx, canvas, zoom, offset, { shape: loadSelectedMapShape(), backgroundToken: '--map-editor-bg' })
 
         // changed cells, tinted in the accent colour
         if (live.current.showChanges && m.changed.size) {
