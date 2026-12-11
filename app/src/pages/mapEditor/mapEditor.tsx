@@ -56,7 +56,7 @@ const MIN_ZOOM = 0.2
 const MAX_ZOOM = 60
 const TOOLBAR_SPACE = 64          // px kept free above the map for the tool buttons
 const DRAWER_OPEN_PERCENT = 45
-const MAX_BRUSH = 25              // cells, 1 m at the robot's 40 mm
+const MAX_BRUSH = 15              // cells, 60 cm at the robot's 40 mm
 
 export default function MapEditor() {
     const { t } = useTranslation()
@@ -92,7 +92,6 @@ export default function MapEditor() {
     const [showChanges, setShowChanges] = useState(false)
     const [base, setBase] = useState<Base | null>(null)
     const [name, setName] = useState('')
-    const [sendToRobot, setSendToRobot] = useState(true)
     const [drawerOpen, setDrawerOpen] = useState(true)
     const [changedCount, setChangedCount] = useState(0)
     const [history, setHistory] = useState({ undo: 0, redo: 0 })
@@ -137,7 +136,6 @@ export default function MapEditor() {
                 const fb = floorplan.base
                 setBase(Array.isArray(fb) && fb[0] !== NO_BASE && fb[1] !== NO_BASE ? [fb[0], fb[1], fb[2] ?? 0] : null)
                 setName(t('mapEditor.editedName', { name: floorplan.name }))
-                setSendToRobot(floorplan.promoted)
                 setLoaded(true)
             })
             .catch(e => !cancelled && setLoadError(errorText(e)))
@@ -611,10 +609,9 @@ export default function MapEditor() {
             if (baseMoved) body.base = base!
             newId = (await Http.postMapEdit(robot.serial, floorplan.id, body)).data.id
             setSavedId(newId)
-            if (sendToRobot) {
-                setStatus(t('mapEditor.sending'))
-                await Http.promoteFloorplan(robot.serial, newId)
-            }
+            // a saved edit always goes to the robot
+            setStatus(t('mapEditor.sending'))
+            await Http.promoteFloorplan(robot.serial, newId)
             // the map tab opens the map the robot uses, so load the new list first
             await refreshMaps().catch(() => undefined)
             navigate('/map')
@@ -743,8 +740,7 @@ export default function MapEditor() {
 
                         <hr className={styles.rule} />
 
-                        <Input type="text" label={t('mapEditor.newName')} value={name} onChange={setName} />
-                        <Input type="switch" label={t('mapEditor.sendToRobot')} value={sendToRobot} onChange={setSendToRobot}
+                        <Input type="text" label={t('mapEditor.newName')} value={name} onChange={setName}
                             extraInfo={t('mapEditor.saveHint')} />
 
                         {status && <span className={styles.status}>{status}</span>}
